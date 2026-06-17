@@ -10,6 +10,9 @@
 		A10000000000000000000001 /* PowerMeterApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* PowerMeterApp.swift */; };
 		A10000000000000000000002 /* PowerTelemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* PowerTelemetry.swift */; };
 		A10000000000000000000003 /* PowerFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* PowerFlowView.swift */; };
+		A10000000000000000000004 /* EnergyStreamView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000007 /* EnergyStreamView.swift */; };
+		A10000000000000000000005 /* PowerNodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* PowerNodeView.swift */; };
+		A10000000000000000000006 /* BatteryGaugeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000009 /* BatteryGaugeView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -19,6 +22,9 @@
 		A20000000000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A20000000000000000000005 /* PowerMeter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PowerMeter.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A20000000000000000000006 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		A20000000000000000000007 /* EnergyStreamView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnergyStreamView.swift; sourceTree = "<group>"; };
+		A20000000000000000000008 /* PowerNodeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerNodeView.swift; sourceTree = "<group>"; };
+		A20000000000000000000009 /* BatteryGaugeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryGaugeView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -48,6 +54,9 @@
 				A20000000000000000000002 /* PowerTelemetry.swift */,
 				A20000000000000000000003 /* PowerFlowView.swift */,
 				A20000000000000000000004 /* Info.plist */,
+				A20000000000000000000007 /* EnergyStreamView.swift */,
+				A20000000000000000000008 /* PowerNodeView.swift */,
+				A20000000000000000000009 /* BatteryGaugeView.swift */,
 			);
 			path = PowerMeter;
 			sourceTree = "<group>";
@@ -135,6 +144,9 @@
 				A10000000000000000000001 /* PowerMeterApp.swift in Sources */,
 				A10000000000000000000002 /* PowerTelemetry.swift in Sources */,
 				A10000000000000000000003 /* PowerFlowView.swift in Sources */,
+				A10000000000000000000004 /* EnergyStreamView.swift in Sources */,
+				A10000000000000000000005 /* PowerNodeView.swift in Sources */,
+				A10000000000000000000006 /* BatteryGaugeView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

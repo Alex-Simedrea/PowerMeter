@@ -11,28 +11,23 @@ struct PowerFlowView: View {
             if let errorMessage = snapshot.errorMessage {
                 unavailableView(message: errorMessage)
             } else {
-                flowView
-                batteryStatus
+                BatteryBarView(
+                    percentage: snapshot.batteryPercentage,
+                    flowDirection: snapshot.batteryFlowDirection,
+                    isChargerConnected: snapshot.isChargerConnected
+                )
+
+                flowSection
             }
 
             Divider()
-
-            HStack {
-                Text("Updated \(snapshot.updatedAt, style: .time)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                Spacer()
-
-                Button("Quit") {
-                    NSApplication.shared.terminate(nil)
-                }
-                .keyboardShortcut("q")
-            }
+            footer
         }
-        .padding(18)
-        .frame(width: 430)
+        .padding(20)
+        .frame(width: 380)
     }
+
+    // MARK: - Header
 
     private var header: some View {
         HStack {
@@ -40,7 +35,7 @@ struct PowerFlowView: View {
                 Text("Power Flow")
                     .font(.headline)
 
-                Text(snapshot.isChargerConnected ? "Charger connected" : "On battery power")
+                Text(statusSubtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -48,60 +43,171 @@ struct PowerFlowView: View {
             Spacer()
 
             Image(systemName: snapshot.isChargerConnected ? "bolt.fill" : "battery.100percent")
-                .font(.title2)
+                .font(.subheadline)
                 .foregroundStyle(snapshot.isChargerConnected ? Color.yellow : Color.green)
+                .symbolEffect(
+                    .pulse,
+                    options: .repeating.speed(0.5),
+                    isActive: snapshot.isChargerConnected
+                )
                 .accessibilityHidden(true)
         }
     }
 
-    private var flowView: some View {
-        HStack(spacing: 9) {
-            PowerNodeView(
-                title: "Charger",
-                watts: snapshot.chargerWatts,
-                symbol: "powerplug.fill",
-                tint: snapshot.isChargerConnected ? .orange : .secondary,
-                detail: snapshot.isChargerConnected ? "Input" : "Disconnected"
-            )
+    // MARK: - Flow Section
 
-            FlowArrowView(
-                symbol: "arrow.right",
-                isActive: snapshot.isChargerConnected
-            )
+    @ViewBuilder
+    private var flowSection: some View {
+        VStack(spacing: 4) {
+            if snapshot.isChargerConnected {
+                switch snapshot.batteryFlowDirection {
+                case .charging:
+                    // Power splits: charger → Mac + charger → battery
+                    FlowRowView(
+                        sourceSymbol: "bolt.fill",
+                        sourceColor: .orange,
+                        destinationSymbol: "laptopcomputer",
+                        destinationColor: .blue,
+                        watts: snapshot.computerWatts,
+                        streamColor: .blue,
+                        isActive: true,
+                        isReversed: false,
+                        label: "System"
+                    )
 
-            PowerNodeView(
-                title: "Mac",
-                watts: snapshot.computerWatts,
-                symbol: "laptopcomputer",
-                tint: .blue,
-                detail: "Consumption"
-            )
+                    FlowRowView(
+                        sourceSymbol: "bolt.fill",
+                        sourceColor: .orange,
+                        destinationSymbol: "battery.100percent.bolt",
+                        destinationColor: .green,
+                        watts: snapshot.batteryWatts,
+                        streamColor: .green,
+                        isActive: true,
+                        isReversed: false,
+                        label: "Battery"
+                    )
 
-            FlowArrowView(
-                symbol: batteryArrowSymbol,
-                isActive: snapshot.batteryFlowDirection != .idle
-            )
+                    chargerTotalLabel
 
-            PowerNodeView(
-                title: "Battery",
-                watts: snapshot.batteryWatts,
-                symbol: batterySymbol,
-                tint: batteryTint,
-                detail: batteryDetail
-            )
+                case .discharging:
+                    // Underpowered charger: both charger and battery → Mac
+                    FlowRowView(
+                        sourceSymbol: "bolt.fill",
+                        sourceColor: .orange,
+                        destinationSymbol: "laptopcomputer",
+                        destinationColor: .blue,
+                        watts: snapshot.chargerWatts,
+                        streamColor: .orange,
+                        isActive: (snapshot.chargerWatts ?? 0) > 0.1,
+                        isReversed: false,
+                        label: "From charger"
+                    )
+
+                    FlowRowView(
+                        sourceSymbol: "battery.100percent",
+                        sourceColor: .orange,
+                        destinationSymbol: "laptopcomputer",
+                        destinationColor: .blue,
+                        watts: snapshot.batteryWatts,
+                        streamColor: .orange,
+                        isActive: true,
+                        isReversed: false,
+                        label: "From battery"
+                    )
+
+                    systemTotalLabel
+
+                case .idle:
+                    // Charger → Mac only, battery full or at limit
+                    FlowRowView(
+                        sourceSymbol: "bolt.fill",
+                        sourceColor: .orange,
+                        destinationSymbol: "laptopcomputer",
+                        destinationColor: .blue,
+                        watts: snapshot.chargerWatts,
+                        streamColor: .orange,
+                        isActive: (snapshot.chargerWatts ?? 0) > 0.1,
+                        isReversed: false,
+                        label: "From charger"
+                    )
+                }
+            } else {
+                // On battery power
+                FlowRowView(
+                    sourceSymbol: "battery.100percent",
+                    sourceColor: .orange,
+                    destinationSymbol: "laptopcomputer",
+                    destinationColor: .blue,
+                    watts: snapshot.computerWatts ?? snapshot.batteryWatts,
+                    streamColor: .orange,
+                    isActive: snapshot.batteryFlowDirection != .idle,
+                    isReversed: false,
+                    label: "From battery"
+                )
+            }
         }
     }
 
-    private var batteryStatus: some View {
-        HStack(spacing: 6) {
-            Image(systemName: batterySymbol)
-                .foregroundStyle(batteryTint)
+    // MARK: - Summary Labels
 
-            Text(batteryStatusText)
+    @ViewBuilder
+    private var chargerTotalLabel: some View {
+        if let total = snapshot.chargerWatts {
+            HStack(spacing: 4) {
+                Image(systemName: "powerplug.fill")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+
+                Text(
+                    "Total input: "
+                        + total.formatted(.number.precision(.fractionLength(1)))
+                        + " W"
+                )
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            }
+            .padding(.top, 2)
         }
     }
+
+    @ViewBuilder
+    private var systemTotalLabel: some View {
+        if let total = snapshot.computerWatts {
+            HStack(spacing: 4) {
+                Image(systemName: "laptopcomputer")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+
+                Text(
+                    "Total consumption: "
+                        + total.formatted(.number.precision(.fractionLength(1)))
+                        + " W"
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            .padding(.top, 2)
+        }
+    }
+
+    // MARK: - Footer
+
+    private var footer: some View {
+        HStack {
+            Text("Updated \(snapshot.updatedAt, style: .time)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Spacer()
+
+            Button("Quit") {
+                NSApplication.shared.terminate(nil)
+            }
+            .keyboardShortcut("q")
+        }
+    }
+
+    // MARK: - Error
 
     private func unavailableView(message: String) -> some View {
         ContentUnavailableView {
@@ -112,109 +218,20 @@ struct PowerFlowView: View {
         .frame(maxWidth: .infinity, minHeight: 130)
     }
 
-    private var batteryArrowSymbol: String {
-        switch snapshot.batteryFlowDirection {
-        case .charging:
-            "arrow.right"
-        case .discharging:
-            "arrow.left"
-        case .idle:
-            "minus"
+    // MARK: - Helpers
+
+    private var statusSubtitle: String {
+        if snapshot.isChargerConnected {
+            switch snapshot.batteryFlowDirection {
+            case .charging:
+                "Charging"
+            case .discharging:
+                "Charger underpowered"
+            case .idle:
+                "Charger connected"
+            }
+        } else {
+            "On battery power"
         }
-    }
-
-    private var batterySymbol: String {
-        switch snapshot.batteryFlowDirection {
-        case .charging:
-            "battery.100percent.bolt"
-        case .discharging, .idle:
-            "battery.100percent"
-        }
-    }
-
-    private var batteryTint: Color {
-        switch snapshot.batteryFlowDirection {
-        case .charging:
-            .green
-        case .discharging:
-            .orange
-        case .idle:
-            .secondary
-        }
-    }
-
-    private var batteryDetail: String {
-        switch snapshot.batteryFlowDirection {
-        case .charging:
-            "Charging"
-        case .discharging:
-            "Discharging"
-        case .idle:
-            "Idle"
-        }
-    }
-
-    private var batteryStatusText: String {
-        let percentage = snapshot.batteryPercentage.map { "\($0)%" } ?? "Unknown charge"
-
-        return switch snapshot.batteryFlowDirection {
-        case .charging:
-            "\(percentage) · Power is flowing into the battery"
-        case .discharging:
-            "\(percentage) · The battery is powering the Mac"
-        case .idle:
-            "\(percentage) · No measurable battery flow"
-        }
-    }
-}
-
-private struct PowerNodeView: View {
-    let title: String
-    let watts: Double?
-    let symbol: String
-    let tint: Color
-    let detail: String
-
-    var body: some View {
-        VStack(spacing: 7) {
-            Image(systemName: symbol)
-                .font(.title2)
-                .foregroundStyle(tint)
-                .frame(height: 25)
-
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            Text(formattedWatts)
-                .font(.system(.title3, design: .rounded, weight: .semibold))
-                .monospacedDigit()
-
-            Text(detail)
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-                .lineLimit(1)
-        }
-        .frame(width: 105, height: 112)
-        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
-        .accessibilityElement(children: .combine)
-    }
-
-    private var formattedWatts: String {
-        guard let watts else { return "— W" }
-        return watts.formatted(.number.precision(.fractionLength(1))) + " W"
-    }
-}
-
-private struct FlowArrowView: View {
-    let symbol: String
-    let isActive: Bool
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.body.weight(.semibold))
-            .foregroundStyle(isActive ? Color.primary : Color.secondary.opacity(0.45))
-            .frame(width: 20)
-            .accessibilityHidden(true)
     }
 }
